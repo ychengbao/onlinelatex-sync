@@ -1,6 +1,6 @@
 # OnlineLaTeX Sync
 
-A command-line client for [OnlineLaTeX](https://www.onlinelatex.com). Sync local LaTeX projects with the website, create projects, and download compiled PDFs without an editor extension.
+A command-line client for [OnlineLaTeX](https://www.onlinelatex.com). Sync local LaTeX projects with the website, create and rename projects, and download compiled PDFs without an editor extension.
 
 Forked from [overleaf-sync](https://github.com/moritzgloeckl/overleaf-sync) 2.0.1 by Moritz Glöckl. This is an unofficial client, not affiliated with OnlineLaTeX or Overleaf.
 
@@ -29,6 +29,7 @@ Task guidance is available directly in the CLI, without a login or network acces
 onlinelatex --help
 onlinelatex login --help
 onlinelatex create --help
+onlinelatex rename --help
 onlinelatex list --help
 onlinelatex download --help
 ```
@@ -68,9 +69,18 @@ Without `-n`, the remote project name defaults to the local directory name. Rena
 | `onlinelatex -l -n "My Paper"` | Upload local changes |
 | `onlinelatex -r -n "My Paper"` | Download remote changes |
 | `onlinelatex list` | List active projects |
+| `onlinelatex rename "My Paper" "Revised Paper"` | Rename the remote project only |
 | `onlinelatex download -n "My Paper"` | Compile remotely and download the PDF |
 
 Each sync runs once; it is not a background watcher. Sync before editing to receive collaborators' changes, then sync again to upload yours.
+
+### Rename a project
+
+```bash
+onlinelatex rename "My Paper" "Revised Paper"
+```
+
+The old name must match exactly one active project. The new name must be nonempty and unused by other active projects. Renaming keeps the project URL and sync history, leaves the local directory unchanged, and transfers no files. For the next sync, run `onlinelatex -n "Revised Paper"` from the same directory.
 
 ### Conflicts and deletions
 
