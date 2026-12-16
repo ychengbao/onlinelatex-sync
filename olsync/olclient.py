@@ -129,6 +129,21 @@ class OverleafClient(object):
         r.raise_for_status()
         return r.json()["project_id"]
 
+    def rename_project(self, project_id, new_name):
+        """Rename a remote project without replacing it."""
+        r = _request(
+            "POST",
+            self._url(f"/project/{project_id}/rename"),
+            cookies=self._cookie,
+            headers={"X-Csrf-Token": self._csrf},
+            json={"newProjectName": new_name},
+            timeout=30,
+            allow_redirects=False,
+        )
+        if r.is_redirect or r.status_code == 401:
+            raise SessionExpiredError("OnlineLaTeX login expired. Run `onlinelatex login`.")
+        r.raise_for_status()
+
     def fetch_csrf(self):
         """
         Get the CSRF token from the project dashboard, e.g. after logging in with a cookie copied from a browser

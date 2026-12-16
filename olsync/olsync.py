@@ -311,6 +311,51 @@ def create_project(ctx, name, auth_file, legacy_auth_file, server):
     click.echo(f"{client.base_url}/project/{project_id}")
 
 
+@main.command(name="rename")
+@click.argument("old_name")
+@click.argument("new_name")
+@auth_file_options("--store-path")
+@server_option
+@click.pass_context
+def rename_project(ctx, old_name, new_name, auth_file, legacy_auth_file, server):
+    """Rename a remote project by its exact name.
+
+    Requires login. OLD_NAME must identify one active project and NEW_NAME
+    must be unused. This does not rename the local directory or sync files.
+    Use the new name with -n for future syncs.
+
+    \b
+    Example:
+      onlinelatex rename "My Paper" "Revised Paper"
+      onlinelatex -n "Revised Paper"
+    """
+    new_name = new_name.strip()
+    if not new_name:
+        raise click.BadParameter("Project name cannot be empty.", param_hint="NEW_NAME")
+    client = load_client(
+        resolve_auth_file(ctx, auth_file, legacy_auth_file, "--store-path"),
+        server or ctx.find_root().params.get("server"),
+    )
+
+    def rename():
+        projects = client.all_projects()
+        matches = [p for p in projects if p["name"] == old_name]
+        if not matches:
+            raise click.ClickException(f"Active project {old_name!r} not found. Run `onlinelatex list`.")
+        if len(matches) > 1:
+            raise AmbiguousProjectError(f"Multiple projects are named {old_name!r}. Rename one on the website.")
+        if any(p["name"] == new_name for p in projects):
+            raise click.ClickException(f"An active project named {new_name!r} already exists.")
+        project_id = matches[0]["id"]
+        client.rename_project(project_id, new_name)
+        return project_id
+
+    project_id = execute_action(
+        rename, "Renaming project", f"Renamed {old_name!r} to {new_name!r}.", "Could not rename project."
+    )
+    click.echo(f"{client.base_url}/project/{project_id}")
+
+
 @main.command(name="list")
 @auth_file_options("--store-path")
 @server_option

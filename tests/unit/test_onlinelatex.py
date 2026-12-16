@@ -45,6 +45,43 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(request.call_args.kwargs["json"]["template"], "none")
         self.assertEqual(request.call_args.kwargs["json"]["projectName"], "New paper")
 
+    @patch("olsync.olsync.load_client")
+    @patch("olsync.olclient._request")
+    def test_rename_project(self, request, load):
+        load.return_value = OverleafClient({"onlatex.sid": "test"}, "csrf")
+        request.side_effect = [
+            Mock(
+                status_code=200, url=BASE_URL + "/api/project", json=lambda: {"projects": [{"id": "p1", "name": "Old"}]}
+            ),
+            Mock(status_code=204, is_redirect=False),
+        ]
+        result = CliRunner().invoke(main, ["rename", "Old", "New Paper"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn(BASE_URL + "/project/p1", result.output)
+        request.assert_called_with(
+            "POST",
+            BASE_URL + "/project/p1/rename",
+            cookies={"onlatex.sid": "test"},
+            headers={"X-Csrf-Token": "csrf"},
+            json={"newProjectName": "New Paper"},
+            timeout=30,
+            allow_redirects=False,
+        )
+
+    @patch("olsync.olsync.load_client")
+    def test_rename_rejects_invalid_names(self, load):
+        for names, target, message in [
+            ([], "New", "not found"),
+            (["Old", "Old"], "New", "Multiple"),
+            (["Old", "New"], "New", "already"),
+            (["Old"], "  ", "empty"),
+        ]:
+            load.return_value.all_projects.return_value = [{"name": n, "id": str(i)} for i, n in enumerate(names)]
+            result = CliRunner().invoke(main, ["rename", "Old", target])
+            self.assertNotEqual(result.exit_code, 0)
+            self.assertIn(message, result.output)
+            load.return_value.rename_project.assert_not_called()
+
     @patch("olsync.olclient._request")
     def test_compile_and_download_pdf(self, request):
         compile_response = Mock(ok=True)

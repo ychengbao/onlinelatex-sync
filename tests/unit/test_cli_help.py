@@ -35,6 +35,7 @@ from olsync import olsync as cli
             ],
         ),
         (["create"], ["does not upload local files", 'onlinelatex create "My Paper"']),
+        (["rename"], ["does not rename the local directory", 'onlinelatex rename "My Paper" "Revised Paper"']),
         (["list"], ["Archived and trashed projects are excluded", "duplicate names"]),
         (
             ["download"],
