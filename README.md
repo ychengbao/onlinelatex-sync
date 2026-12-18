@@ -29,6 +29,7 @@ Task guidance is available directly in the CLI, without a login or network acces
 onlinelatex --help
 onlinelatex login --help
 onlinelatex create --help
+onlinelatex compiler --help
 onlinelatex rename --help
 onlinelatex list --help
 onlinelatex download --help
@@ -73,6 +74,23 @@ Without `-n`, the remote project name defaults to the local directory name. Rena
 | `onlinelatex download -n "My Paper"` | Compile remotely and download the PDF |
 
 Each sync runs once; it is not a background watcher. Sync before editing to receive collaborators' changes, then sync again to upload yours.
+
+### Choose a compiler
+
+```bash
+onlinelatex compiler -n "My Paper"           # Show the current compiler
+onlinelatex compiler pdflatex -n "My Paper"  # Change the remote project setting
+```
+
+Choose `pdflatex`, `xelatex`, `lualatex`, or `latex`. Omit `-n` to use the current directory name. The setting applies to all collaborators and future remote builds, including `onlinelatex download`. Changing it does not sync files or start a build.
+
+For a new project, run `onlinelatex create "New Paper" --compiler pdflatex`. To use pdfLaTeX for every project you create with this CLI, add this line to your shell profile:
+
+```bash
+export ONLINELATEX_DEFAULT_COMPILER=pdflatex
+```
+
+`--compiler` overrides the environment variable. With neither set, `create` keeps the website's default. Existing projects are unaffected. If the compiler update fails after creation, use `onlinelatex compiler` on the new project rather than creating it again.
 
 ### Rename a project
 

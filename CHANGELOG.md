@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## OnlineLaTeX Sync — 0.3.0 (2026-12-18)
+
+- Show or change a remote project's default compiler with `onlinelatex compiler`.
+- Choose a compiler for new projects with `create --compiler` or `ONLINELATEX_DEFAULT_COMPILER`.
+
 ## OnlineLaTeX Sync — 0.2.0 (2026-12-16)
 
 - Add `onlinelatex rename OLD_NAME NEW_NAME` to rename a remote project without moving local files or resetting sync history.

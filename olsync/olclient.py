@@ -131,12 +131,20 @@ class OverleafClient(object):
 
     def rename_project(self, project_id, new_name):
         """Rename a remote project without replacing it."""
+        self._post_project_update(project_id, "rename", {"newProjectName": new_name})
+
+    def set_compiler(self, project_id, compiler):
+        """Set the compiler for subsequent remote builds."""
+        self._post_project_update(project_id, "settings", {"compiler": compiler})
+        return True
+
+    def _post_project_update(self, project_id, action, data):
         r = _request(
             "POST",
-            self._url(f"/project/{project_id}/rename"),
+            self._url(f"/project/{project_id}/{action}"),
             cookies=self._cookie,
             headers={"X-Csrf-Token": self._csrf},
-            json={"newProjectName": new_name},
+            json=data,
             timeout=30,
             allow_redirects=False,
         )
