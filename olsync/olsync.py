@@ -281,12 +281,68 @@ def login(ctx, auth_file, legacy_auth_file, server, verbose):
     )
 
 
-@main.command(name="create")
-@click.argument("name")
+COMPILERS = click.Choice(["pdflatex", "xelatex", "lualatex", "latex"], case_sensitive=False)
+
+
+def set_project_compiler(client, project_id, compiler):
+    execute_action(
+        lambda: client.set_compiler(project_id, compiler),
+        "Updating compiler",
+        f"Project compiler set to {compiler}.",
+        "Could not update the project compiler.",
+    )
+
+
+@main.command(name="compiler")
+@click.argument("engine", required=False, type=COMPILERS)
+@click.option("-n", "--name", "project_name", help="Project name (default: local directory name).")
 @auth_file_options("--store-path")
 @server_option
 @click.pass_context
-def create_project(ctx, name, auth_file, legacy_auth_file, server):
+def compiler(ctx, engine, project_name, auth_file, legacy_auth_file, server):
+    """Show or change the remote project's default compiler.
+
+    Omit ENGINE to show the current compiler. Changes apply to all collaborators
+    and future remote builds. This does not sync files or start a build.
+
+    \b
+    Examples:
+      onlinelatex compiler -n "My Paper"
+      onlinelatex compiler pdflatex -n "My Paper"
+    """
+    client = load_client(
+        resolve_auth_file(ctx, auth_file, legacy_auth_file, "--store-path"),
+        server or ctx.find_root().params.get("server"),
+    )
+    name = project_name or os.path.basename(os.getcwd())
+    project = execute_action(
+        lambda: client.get_project(name), "Finding project", f"Project: {name}", f"Project {name!r} not found."
+    )
+    if engine:
+        set_project_compiler(client, project["id"], engine)
+    else:
+        current = execute_action(
+            lambda: client.get_project_infos(project["id"]).get("compiler"),
+            "Reading compiler",
+            "Compiler retrieved.",
+            "Could not read the project compiler.",
+        )
+        click.echo(current)
+
+
+@main.command(name="create")
+@click.argument("name")
+@click.option(
+    "--compiler",
+    type=COMPILERS,
+    envvar="ONLINELATEX_DEFAULT_COMPILER",
+    show_envvar=True,
+    help="Compiler for this new project (default: website setting).",
+)
+@auth_file_options("--store-path")
+@server_option
+@click.pass_context
+def create_project(ctx, name, compiler, auth_file, legacy_auth_file, server):
     """Create an empty OnlineLaTeX project and print its URL.
 
     Requires login. This creates the remote project only; it does not upload
@@ -295,7 +351,7 @@ def create_project(ctx, name, auth_file, legacy_auth_file, server):
 
     \b
     Example (run from your existing paper directory):
-      onlinelatex create "My Paper"
+      onlinelatex create "My Paper" --compiler pdflatex
       onlinelatex -n "My Paper"
     """
     client = load_client(
@@ -309,6 +365,8 @@ def create_project(ctx, name, auth_file, legacy_auth_file, server):
         "Could not create project.",
     )
     click.echo(f"{client.base_url}/project/{project_id}")
+    if compiler:
+        set_project_compiler(client, project_id, compiler)
 
 
 @main.command(name="rename")

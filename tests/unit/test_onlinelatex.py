@@ -82,6 +82,44 @@ class ClientTests(unittest.TestCase):
             self.assertIn(message, result.output)
             load.return_value.rename_project.assert_not_called()
 
+    @patch("olsync.olsync.load_client")
+    def test_compiler_query_and_set(self, load):
+        client = load.return_value
+        client.get_project.return_value = {"id": "p1", "name": "Paper"}
+        client.get_project_infos.return_value = {"compiler": "xelatex"}
+        runner = CliRunner()
+        result = runner.invoke(main, ["compiler", "-n", "Paper"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("xelatex", result.output)
+        client.set_compiler.assert_not_called()
+        result = runner.invoke(main, ["compiler", "-n", "Paper", "pdfLaTeX"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        client.set_compiler.assert_called_once_with("p1", "pdflatex")
+
+    @patch("olsync.olsync.load_client")
+    def test_create_compiler_preference(self, load):
+        client = load.return_value
+        client.create_project.return_value = "p2"
+        result = CliRunner().invoke(main, ["create", "Paper"], env={"ONLINELATEX_DEFAULT_COMPILER": None})
+        self.assertEqual(result.exit_code, 0, result.output)
+        client.set_compiler.assert_not_called()
+        env = {"ONLINELATEX_DEFAULT_COMPILER": "pdflatex"}
+        for options, expected in [([], "pdflatex"), (["--compiler", "xelatex"], "xelatex")]:
+            result = CliRunner().invoke(main, ["create", "Paper", *options], env=env)
+            self.assertEqual(result.exit_code, 0, result.output)
+            client.set_compiler.assert_called_with("p2", expected)
+
+    @patch("olsync.olclient._request")
+    def test_compiler_settings_request(self, request):
+        request.return_value.is_redirect = False
+        client = OverleafClient({"onlatex.sid": "test"}, "csrf")
+        client.set_compiler("p1", "pdflatex")
+        self.assertEqual(request.call_args.args, ("POST", BASE_URL + "/project/p1/settings"))
+        self.assertEqual(request.call_args.kwargs["json"], {"compiler": "pdflatex"})
+        request.return_value.is_redirect = True
+        with self.assertRaises(SessionExpiredError):
+            client.set_compiler("p1", "xelatex")
+
     @patch("olsync.olclient._request")
     def test_compile_and_download_pdf(self, request):
         compile_response = Mock(ok=True)
