@@ -34,6 +34,7 @@ from olsync import olsync as cli
                 "ONLINELATEX_COOKIE",
             ],
         ),
+        (["logs"], ["starts a new build", "does not upload local changes", "--errors", "-o main.log"]),
         (["create"], ["does not upload local files", 'onlinelatex create "My Paper"']),
         (["rename"], ["does not rename the local directory", 'onlinelatex rename "My Paper" "Revised Paper"']),
         (["list"], ["Archived and trashed projects are excluded", "duplicate names"]),

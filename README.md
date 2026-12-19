@@ -33,6 +33,7 @@ onlinelatex compiler --help
 onlinelatex rename --help
 onlinelatex list --help
 onlinelatex download --help
+onlinelatex logs --help
 ```
 
 Help covers Cookie retrieval, project selection, conflict and deletion behavior, and syncing before remote compilation.
@@ -72,6 +73,7 @@ Without `-n`, the remote project name defaults to the local directory name. Rena
 | `onlinelatex list` | List active projects |
 | `onlinelatex rename "My Paper" "Revised Paper"` | Rename the remote project only |
 | `onlinelatex download -n "My Paper"` | Compile remotely and download the PDF |
+| `onlinelatex logs -n "My Paper"` | Compile remotely and print the build log |
 
 Each sync runs once; it is not a background watcher. Sync before editing to receive collaborators' changes, then sync again to upload yours.
 
@@ -131,6 +133,19 @@ Use specific output PDF names, not `*.pdf`: figures may be PDFs too. Patterns us
 
 `.olignore` filters local files. In upload-only mode, remote files outside that local file list may be offered for deletion; read the confirmation before accepting it.
 
+### Read a remote compile log
+
+```bash
+onlinelatex logs -n "My Paper"                  # Full log on stdout
+onlinelatex logs -n "My Paper" --errors         # TeX errors and source lines
+mkdir -p build
+onlinelatex logs -n "My Paper" -o build/main.log
+```
+
+Each command starts a new build of the remote sources. It does not upload local edits or retrieve an earlier build. Omit `-n` to use the current directory name.
+
+`-o` replaces the file when a log is available. Combine it with `--errors` to save filtered output. `logs` exits with status 1 after writing any available log if the build fails or it detects TeX errors, even when OnlineLaTeX produces a PDF. The status message goes to stderr, so redirected logs contain no progress messages. Use the full log for warnings, package details, or failures without recognizable TeX errors.
+
 ### Download a compiled PDF
 
 ```bash
@@ -138,7 +153,7 @@ mkdir -p build
 onlinelatex download -n "My Paper" --download-path build
 ```
 
-This command compiles remote sources; it does not upload local changes. Sync first if the PDF should include your local edits. The website's selected main document and compiler are used. The download command saves the PDF under the name returned by the server, typically `output.pdf`; an existing file with that name is replaced.
+This command compiles remote sources; it does not upload local changes. Sync first if the PDF should include your local edits. The website's selected main document and compiler are used. The download command saves the PDF under the name returned by the server, typically `output.pdf`; an existing file with that name is replaced. If compilation fails, `download` reports TeX errors from that same build when a log is available.
 
 ## Limitations
 

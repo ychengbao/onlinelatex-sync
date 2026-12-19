@@ -9,7 +9,7 @@
 ##################################################
 
 import click
-from requests import HTTPError
+from requests import HTTPError, RequestException
 from datetime import datetime
 import os
 import shutil
@@ -25,11 +25,25 @@ from pathlib import Path
 
 try:
     # Import for pip installation / wheel
-    from olsync.olclient import BASE_URL, AmbiguousProjectError, OverleafClient, RateLimitError, SessionExpiredError
+    from olsync.olclient import (
+        BASE_URL,
+        AmbiguousProjectError,
+        OverleafClient,
+        RateLimitError,
+        SessionExpiredError,
+        compile_errors,
+    )
     from olsync import auth, syncstate
 except ImportError:
     # Import for development
-    from olclient import BASE_URL, AmbiguousProjectError, OverleafClient, RateLimitError, SessionExpiredError
+    from olclient import (
+        BASE_URL,
+        AmbiguousProjectError,
+        OverleafClient,
+        RateLimitError,
+        SessionExpiredError,
+        compile_errors,
+    )
     import auth
     import syncstate
 
@@ -449,6 +463,50 @@ def list_projects(ctx, auth_file, legacy_auth_file, server, verbose):
     )
 
 
+@main.command(name="logs")
+@click.option("-n", "--name", "project_name", help="Project name (default: local directory name).")
+@click.option("--errors", is_flag=True, help="Show only recognized TeX errors and source lines.")
+@click.option(
+    "-o", "--output", type=click.File("wb", lazy=True), default="-", help="Write to a file instead of stdout."
+)
+@auth_file_options("--store-path")
+@server_option
+@click.pass_context
+def logs(ctx, project_name, errors, output, auth_file, legacy_auth_file, server):
+    """Compile remote sources and print the new build's log.
+
+    This starts a new build. It does not upload local changes or fetch
+    historical logs. Failed builds and recognized TeX errors exit with status 1
+    after writing any available log, even if TeX produced a PDF.
+    Use --errors to filter both stdout and file output.
+
+    \b
+    Examples:
+      onlinelatex logs -n "My Paper"
+      onlinelatex logs -n "My Paper" --errors
+      onlinelatex logs -n "My Paper" -o main.log
+    """
+    client = load_client(
+        resolve_auth_file(ctx, auth_file, legacy_auth_file, "--store-path"),
+        server or ctx.find_root().params.get("server"),
+    )
+    name = project_name or os.path.basename(os.getcwd())
+    try:
+        project = client.get_project(name)
+        if not project:
+            raise click.ClickException(f"Project {name!r} not found.")
+        status, log = client.download_log(project["id"])
+    except (RequestException, SessionExpiredError, AmbiguousProjectError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    diagnostics = compile_errors(log)
+    output.write(diagnostics.encode("utf-8") if errors else log)
+    if status != "success":
+        raise click.ClickException(f"OnlineLaTeX compile status: {status}.")
+    if diagnostics:
+        raise click.ClickException("TeX errors found in the compile log.")
+
+
 @main.command(name="download")
 @click.option(
     "-n",
@@ -474,6 +532,7 @@ def download_pdf(ctx, project_name, download_path, auth_file, legacy_auth_file, 
     This compiles the remote sources; it does not upload local changes.
     Sync first to include your local edits. The website's selected main
     document and compiler are used, and its compile/account limits apply.
+    Failed builds report TeX errors from the same build when available.
 
     Saves the server's filename (typically output.pdf) in --download-path;
     an existing file with that name is replaced. The folder must already

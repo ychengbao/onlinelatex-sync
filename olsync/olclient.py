@@ -11,6 +11,7 @@
 import requests as reqs
 from bs4 import BeautifulSoup
 import json
+import re
 import sys
 import time
 import uuid
@@ -72,6 +73,22 @@ def _request(method, url, session=None, **kwargs):
             response=r,
         )
     return r
+
+
+def compile_errors(log):
+    """Extract TeX errors, including file-line-error diagnostics and source lines."""
+    errors = []
+    in_error = False
+    for line in log.decode("utf-8", errors="replace").splitlines():
+        if line.startswith("!") or re.match(r"^.+?:\d+:\s", line):
+            if "Warning:" in line or " Info:" in line:
+                continue
+            errors.append(line)
+            in_error = True
+        elif in_error and re.match(r"^l\.\d+\b", line):
+            errors.append(line)
+            in_error = False
+    return "".join(line + "\n" for line in errors)
 
 
 class OverleafClient(object):
@@ -353,15 +370,8 @@ class OverleafClient(object):
         # create_folder above.
         return r.status_code == 204
 
-    def download_pdf(self, project_id):
-        """
-        Compiles and returns a project's PDF
-
-        Params:
-        project_id: the id of the project
-
-        Returns: PDF file name and content on success
-        """
+    def _compile_project(self, project_id):
+        """Start one remote build and return its status and output descriptors."""
         headers = {"X-Csrf-Token": self._csrf}
 
         body = {
@@ -382,15 +392,12 @@ class OverleafClient(object):
         )
 
         r.raise_for_status()
-        compile_result = json.loads(r.content)
+        return json.loads(r.content)
 
-        if compile_result["status"] != "success":
-            raise reqs.HTTPError(
-                f"OnlineLaTeX compile status: {compile_result['status']}. Check the project's compile log.",
-                response=r,
-            )
-
-        pdf_file = next(v for v in compile_result["outputFiles"] if v["type"] == "pdf")
+    def _download_output(self, compile_result, kind):
+        output = next((v for v in compile_result.get("outputFiles", []) if v["type"] == kind), None)
+        if output is None:
+            raise reqs.HTTPError(f"OnlineLaTeX compile status: {compile_result['status']}. No {kind} available.")
 
         # The output is only served (otherwise 404) when the compile group and CLSI server are passed along,
         # like Overleaf's own frontend does. Self-hosted servers may not send them.
@@ -402,17 +409,41 @@ class OverleafClient(object):
 
         download_req = _request(
             "GET",
-            self._url(pdf_file["url"]),
+            self._url(output["url"]),
             cookies=self._cookie,
-            headers=headers,
+            headers={"X-Csrf-Token": self._csrf},
             params=params,
             timeout=(10, 120),
         )
 
         if not download_req.ok:
             raise reqs.HTTPError(
-                f"OnlineLaTeX did not serve the compiled PDF (HTTP {download_req.status_code}).",
+                f"OnlineLaTeX did not serve the {kind} (HTTP {download_req.status_code}).",
                 response=download_req,
             )
 
-        return pdf_file["path"], download_req.content
+        return output["path"], download_req.content
+
+    def download_log(self, project_id):
+        """Return the build status and raw log even if compilation failed."""
+        result = self._compile_project(project_id)
+        _, log = self._download_output(result, "log")
+        return result["status"], log
+
+    def download_pdf(self, project_id):
+        """Download a PDF or report errors from the same build's log."""
+        result = self._compile_project(project_id)
+        if result["status"] == "success":
+            return self._download_output(result, "pdf")
+
+        message = f"OnlineLaTeX compile status: {result['status']}."
+        if any(v["type"] == "log" for v in result.get("outputFiles", [])):
+            try:
+                _, log = self._download_output(result, "log")
+            except reqs.RequestException as exc:
+                raise reqs.HTTPError(f"{message} {exc}") from exc
+            errors = compile_errors(log)
+            if errors:
+                raise reqs.HTTPError(f"{message}\n{errors.rstrip()}")
+            message += " Run `onlinelatex logs` for the full log of a new build."
+        raise reqs.HTTPError(message)
