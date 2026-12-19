@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## OnlineLaTeX Sync — 0.4.0 (2026-12-19)
+
+- Add `onlinelatex logs` to compile remote sources and print or save the log. Use `--errors` for TeX diagnostics and `-o` for file output.
+- Return exit status 1 from `logs` for failed builds or recognized TeX errors, even when the server produces a PDF.
+- Show diagnostics from the same build when `download` fails to compile a project.
+
 ## OnlineLaTeX Sync — 0.3.0 (2026-12-18)
 
 - Show or change a remote project's default compiler with `onlinelatex compiler`.
